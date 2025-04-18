@@ -14,7 +14,7 @@ namespace YahooFinanceApi.Tests
         public HistoricalTests(ITestOutputHelper output)
         {
             Write = output.WriteLine;
-        } 
+        }
 
         [Fact]
         public async Task InvalidSymbolTest()
@@ -52,14 +52,14 @@ namespace YahooFinanceApi.Tests
             Assert.Equal(125.070000m, candle.Close, DecimalComparerWithPrecision.Default);
             Assert.Equal(112_117_500, candle.Volume, DecimalComparerWithPrecision.Default);
         }
-        
+
         [Fact]
         public async Task DividendTest()
         {
             var dividends = await Yahoo.GetDividendsAsync("AAPL", new DateTime(2016, 2, 4), new DateTime(2016, 2, 5));
             Assert.Equal(0.130000m, dividends.First().Dividend, DecimalComparerWithPrecision.Default);
         }
-        
+
         [Fact]
         public async Task NoDividendTest()
         {
@@ -72,24 +72,32 @@ namespace YahooFinanceApi.Tests
         {
             var splits = await Yahoo.GetSplitsAsync("AAPL", new DateTime(2014, 6, 1), new DateTime(2014, 6, 15));
 
-            Assert.Equal(7, splits.First().BeforeSplit);
-            Assert.Equal(1, splits.First().AfterSplit);
+            Assert.Equal(1, splits.First().BeforeSplit);
+            Assert.Equal(7, splits.First().AfterSplit);
+        }
+
+        [Fact]
+        public async Task NonExistingSplitTest()
+        {
+            const string ALV_DE = "ALV.DE";
+            var splitsAlv = await Yahoo.GetSplitsAsync(ALV_DE);
+            Assert.False(splitsAlv.Any(), "It seems like ALV.DE had a split in the meantime. Please find a new symbol to run this test with.");
         }
 
         [Fact]
         public async Task DatesTest_US()
         {
             var from = new DateTime(2017, 10, 10);
-            var to   = new DateTime(2017, 10, 12).AddHours(12);
+            var to = new DateTime(2017, 10, 12).AddHours(12);
 
             var candles = await Yahoo.GetHistoricalAsync("C", from, to, Period.Daily);
 
             Assert.Equal(3, candles.Count());
 
             Assert.Equal(from, candles.First().DateTime);
-            Assert.Equal(to.Date,   candles.Last().DateTime);
+            Assert.Equal(to.Date, candles.Last().DateTime);
 
-            Assert.Equal(75.18m,     candles[0].Close, DecimalComparerWithPrecision.Default);
+            Assert.Equal(75.18m, candles[0].Close, DecimalComparerWithPrecision.Default);
             Assert.Equal(74.940002m, candles[1].Close, DecimalComparerWithPrecision.Default);
             Assert.Equal(72.370003m, candles[2].Close, DecimalComparerWithPrecision.Default);
         }
@@ -105,7 +113,7 @@ namespace YahooFinanceApi.Tests
             Assert.Equal(3, candles.Count());
 
             Assert.Equal(from, candles.First().DateTime);
-            Assert.Equal(to,   candles.Last().DateTime);
+            Assert.Equal(to, candles.Last().DateTime);
 
             Assert.Equal(616.50m, candles[0].Close);
             Assert.Equal(615.00m, candles[1].Close);
@@ -123,7 +131,7 @@ namespace YahooFinanceApi.Tests
             Assert.Equal(3, candles.Count());
 
             Assert.Equal(from, candles.First().DateTime);
-            Assert.Equal(to,   candles.Last().DateTime);
+            Assert.Equal(to, candles.Last().DateTime);
 
             Assert.Equal(71.599998m, candles[0].Close, DecimalComparerWithPrecision.Default);
             Assert.Equal(71.599998m, candles[1].Close, DecimalComparerWithPrecision.Default);
@@ -158,7 +166,7 @@ namespace YahooFinanceApi.Tests
                 Assert.Equal(3, candles.Count);
 
                 Assert.Equal(from.Date, candles.First().DateTime);
-                Assert.Equal(to.Date,   candles.Last().DateTime);
+                Assert.Equal(to.Date, candles.Last().DateTime);
             }
         }
 
@@ -189,6 +197,27 @@ namespace YahooFinanceApi.Tests
 
             Assert.Equal(from, candles.First().DateTime);
             Assert.Equal(to, candles.Last().DateTime);
+        }
+
+        [Fact]
+        public async Task ChartMetaDataTest()
+        {
+            var from = new DateTime(2024, 11, 12);
+            var to = new DateTime(2024, 11, 13);
+            var data = await Yahoo.GetChartDataAsync("AAPL", ShowOption.History, true, from, to, Period.Daily);
+            var meta = data.MetaData;
+            Assert.Equal("USD", meta.Currency);
+            Assert.Equal("AAPL", meta.Symbol);
+            Assert.Equal("NMS", meta.ExchangeName);
+            Assert.Equal("NasdaqGS", meta.FullExchangeName);
+            Assert.Equal("EQUITY", meta.InstrumentType);
+            Assert.Equal(new DateTime(1980, 12, 12, 9, 30, 0), meta.FirstTradeDate);
+            Assert.True(meta.HasPrePostMarketData);
+            Assert.Equal(-18000, meta.GmtOffset);
+            Assert.Equal("EST", meta.Timezone);
+            Assert.Equal("America/New_York", meta.ExchangeTimezoneName);
+            Assert.Equal("Apple Inc.", meta.LongName);
+            Assert.Equal("Apple Inc.", meta.ShortName);
         }
     }
 }

@@ -1,16 +1,19 @@
-﻿using System.Runtime.Serialization;
+﻿using System;
+using System.Runtime.Serialization;
 
 namespace YahooFinanceApi
 {
-    enum ShowOption
+    [Flags]
+    public enum ShowOption
     {
         [EnumMember(Value = "history")]
-        History,
+        History = 1,
 
         [EnumMember(Value = "div")]
-        Dividend,
+        Dividend = 2,
 
         [EnumMember(Value = "split")]
-        Split
+        Split = 4,
+        All = 7,
     }
 }

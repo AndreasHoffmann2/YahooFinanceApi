@@ -58,10 +58,73 @@ namespace YahooFinanceApi
             }
 
             var result = response.result[0].assetProfile;
-            var pascalDictionary = ((IDictionary<string, dynamic>) result).ToDictionary(x => x.Key.ToPascal(), x => x.Value);
+            var pascalDictionary = ((IDictionary<string, dynamic>)result).ToDictionary(x => x.Key.ToPascal(), x => x.Value);
 
 
             return new SecurityProfile(pascalDictionary);
+        }
+        public static async Task<List<SearchDocument>> SearchAsync(string search, int maxResults = 25, CancellationToken token = default)
+        {
+            await YahooSession.InitAsync(token);
+
+            List<SearchDocument> results = new();
+            var resultsPerPage = 25;
+            var startAt = 0;
+            var continueSearch = true;
+            while (continueSearch)
+            {
+
+                var url = $"https://query2.finance.yahoo.com/v1/finance/lookup"
+                    .SetQueryParam("formatted", "true")
+                    .SetQueryParam("lang", "de-DE")
+                    .SetQueryParam("region", "DE")
+                    .SetQueryParam("query", search)
+                    .SetQueryParam("type", "all")
+                    .SetQueryParam("count", resultsPerPage)
+                    .SetQueryParam("start", startAt)
+                    .SetQueryParam("corsDomain", "de.finance.yahoo.com")
+                    .SetQueryParam("crumb", YahooSession.Crumb);
+
+                dynamic data = null;
+
+                try
+                {
+                    data = await url
+                        .WithCookie(YahooSession.Cookie.Name, YahooSession.Cookie.Value)
+                        .WithHeader(YahooSession.UserAgentKey, YahooSession.UserAgentValue)
+                        .GetAsync(token)
+                        .ReceiveJson()
+                        .ConfigureAwait(false);
+                }
+                catch (FlurlHttpException ex)
+                {
+                    if (ex.Call.Response.StatusCode == (int)System.Net.HttpStatusCode.NotFound)
+                    {
+                        return null;
+                    }
+                    else
+                    {
+                        throw;
+                    }
+                }
+                var response = data.finance;
+                var error = response.error;
+                if (error != null)
+                {
+                    throw new InvalidDataException($"An error was returned by Yahoo: {error}");
+                }
+                var result = response.result[0];
+                var documents = result.documents;
+                for (var i = 0; i < documents.Count; i++)
+                {
+                    var document = documents[i];
+                    var pascalDictionary = ((IDictionary<string, dynamic>)document).ToDictionary(x => x.Key.ToPascal(), x => x.Value);
+                    results.Add(new SearchDocument(pascalDictionary));
+                }
+                continueSearch = documents.Count == resultsPerPage && results.Count < maxResults;
+                startAt += resultsPerPage;
+            }
+            return results;
         }
     }
 }
